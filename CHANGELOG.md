@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.10a1](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/tree/0.1.10a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/compare/0.1.9a5...0.1.10a1)
+
+**Merged pull requests:**
+
+- fix: accept ovos-plugin-manager 3 [\#51](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/pull/51) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.9a5](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/tree/0.1.9a5) (2026-09-04)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/compare/0.1.9a4...0.1.9a5)
