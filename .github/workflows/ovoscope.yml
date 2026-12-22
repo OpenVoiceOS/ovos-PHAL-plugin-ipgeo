@@ -1,6 +1,8 @@
 name: Skill End-to-End Tests (ovoscope)
 
 on:
+  push:
+    branches: [dev]
   pull_request:
     branches: [dev, master, main]
   workflow_dispatch:

@@ -30,7 +30,6 @@ WORKFLOWS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="OpenVoiceOS/ovos-PHAL-plugin-ipgeo#49")
 @pytest.mark.parametrize("workflow", WORKFLOWS)
 def test_check_workflow_runs_on_dev_push(workflow):
     text = (Path(".github/workflows") / workflow).read_text()
