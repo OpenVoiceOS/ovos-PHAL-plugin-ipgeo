@@ -1,6 +1,8 @@
 name: OPM Plugin Check
 
 on:
+  push:
+    branches: [dev]
   pull_request:
     branches: [dev, master, main]
   workflow_dispatch:
