@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.10a2](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/tree/0.1.10a2) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/compare/0.1.10a1...0.1.10a2)
+
+**Merged pull requests:**
+
+- ci: run test and check workflows on dev pushes [\#50](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/pull/50) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.10a1](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/tree/0.1.10a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/compare/0.1.9a5...0.1.10a1)
