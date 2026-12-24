@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 INHERITED_TOPICS = {"enclosure.reset"}
 NOT_CHECKED = [
     "enclosure.reset (ovos-plugin-manager)",
+    "the enabled key and its default (ovos-PHAL, ovos-plugin-manager)",
+    "which response key goes with success or failure",
     "network_tests.ip_url, lang default, merge order (ovos-config, ovos-utils)",
     "stored fields and place name languages (ovos-utils)",
     "the Python example (needs a running bus); it is only parsed",
