@@ -7,7 +7,7 @@ verify: python3 docs/check_examples.py
 see: docs/index.md
 -->
 
-This [OpenVoiceOS](https://github.com/OpenVoiceOS) PHAL plugin sets the device location from the public IP address. A `location` in your user configuration file has priority over the detected one.
+This [OpenVoiceOS](https://github.com/OpenVoiceOS) PHAL plugin sets the device location from the public IP address. Each `location` field in your user configuration file has priority over the detected value.
 
 The plugin needs an internet connection. It gets the public IP address from [api.ipify.org](https://api.ipify.org) by default. It then sends that address to [ip-api.com](https://ip-api.com) over plain HTTP.
 

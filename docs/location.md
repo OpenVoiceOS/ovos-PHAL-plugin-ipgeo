@@ -58,7 +58,9 @@ ovos-config merges the files in this order. A later line has priority over an ea
 
 The paths are the default ones. A system file can limit these layers with `protected_keys` or `disable_user_config`. A runtime patch from another service has priority over all the files.
 
-Thus the detected location replaces a `location` from the distribution file or the system file. To set a fixed location, put `location` in your user file.
+The merge works key by key. Each field that the plugin stores replaces the same field from the default configuration, the distribution file or the system file. A field that the plugin does not store keeps its value from those layers. For example, the plugin stores no `timezone.offset` and no `timezone.dstOffset`. The default configuration gives both for America/Chicago, so they can disagree with the detected time zone.
+
+To set a fixed location, put a complete `location` in your user file, with each field of the table below. For each of these fields that you do not set, the device uses the detected value.
 
 ## Stored fields
 

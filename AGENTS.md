@@ -22,7 +22,7 @@ uv venv
 uv pip install --python .venv/bin/python --prerelease=allow -e ".[test]"
 .venv/bin/python -m pytest test          # .github/workflows/build-tests.yml, coverage.yml
 .venv/bin/python -m pytest test/end2end  # .github/workflows/ovoscope.yml
-ruff check .                             # .github/workflows/lint.yml
+uvx ruff@0.15.22 check .                 # .github/workflows/lint.yml
 python3 docs/check_examples.py           # docs against the source
 ```
 
