@@ -1,32 +1,81 @@
-# PHAL plugin - IPGeo
+# IPGeo PHAL plugin
+<!-- agent-hint
+covers: what the plugin does, install, configuration, one bus example
+source: ovos_phal_plugin_ipgeo/__init__.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-This plugin sets the default location for OpenVoiceOS based on the IP address of the device. It queries [ip-api.com](https://ip-api.com) and stores the result in the local configuration.
+This [OpenVoiceOS](https://github.com/OpenVoiceOS) PHAL plugin sets the device location from the public IP address. Each `location` field in your user configuration file has priority over the detected value.
 
-The plugin does not overwrite a location that a user or a backend already set. It only fills in the location if the value is missing.
-
-The `City`, `regionName`, and `country` fields are localized to the active language when possible. Supported languages are `en`, `de`, `es`, `pt`, `fr`, `ja`, `zh`, and `ru`.
+The plugin needs an internet connection. It gets the public IP address from [api.ipify.org](https://api.ipify.org) by default. It then sends that address to [ip-api.com](https://ip-api.com) over plain HTTP.
 
 ## Install
 
 ```bash
-pip install ovos-phal-plugin-ipgeo
+uv pip install --prerelease=allow ovos-phal-plugin-ipgeo
 ```
 
-## Usage
+The option `--prerelease=allow` is necessary. Stable releases up to 0.1.7 write the location to the web cache file, not to the assistant configuration layer that these pages describe.
 
-OVOS loads this plugin through the PHAL plugin manager. No manual setup is required.
+Run the command in the environment that runs `ovos_PHAL`. Then restart `ovos_PHAL`.
 
-The plugin geolocates the device on these bus messages:
+## Configuration
 
-- `mycroft.internet.connected`: sent when the device gets an internet connection.
-- `ovos.ipgeo.update`: sent to request a location update. Send `overwrite: true` in the message data to replace an existing location.
+The plugin needs no configuration. PHAL loads it when the package is installed.
+
+To turn the plugin off, add this to `~/.config/mycroft/mycroft.conf`:
+
+```json
+{
+  "PHAL": {
+    "ovos-phal-plugin-ipgeo": {
+      "enabled": false
+    }
+  }
+}
+```
+
+| Key | Default | Effect |
+|---|---|---|
+| `PHAL.ovos-phal-plugin-ipgeo.enabled` | `true` | With `false`, PHAL does not load the plugin |
+| `network_tests.ip_url` | `https://api.ipify.org` | The service that returns the public IP address |
+| `lang` | `en-US` | The language of the place names, when a bus message gives none |
+
+## Example
+
+This script asks for a new lookup. It needs a running message bus and a running `ovos_PHAL`.
+
+```python
+from ovos_bus_client import MessageBusClient
+from ovos_bus_client.message import Message
+
+bus = MessageBusClient()
+bus.run_in_thread()
+response = bus.wait_for_response(
+    Message("ovos.ipgeo.update", {"overwrite": True}), timeout=30)
+if response:
+    print(response.data)
+bus.close()
+```
+
+The response data holds `location` on success, and `error` on failure.
+
+## Documentation
+
+| Page | What you get there |
+|---|---|
+| [Location lookup](docs/location.md) | When the lookup runs, what the plugin stores, which location has priority |
+| [Bus messages](docs/bus-messages.md) | The messages that start a lookup and the messages that the plugin sends |
+| [PHAL in the OVOS technical manual](https://openvoiceos.github.io/beta-technical-manual/phal/) | How PHAL loads and configures plugins |
 
 ## Related projects
 
-- [OpenVoiceOS/PHAL](https://github.com/OpenVoiceOS/PHAL): the plugin host that loads this plugin.
-- [OpenVoiceOS/ovos-PHAL-plugin-gpsd](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-gpsd): sets the device location from a GPS receiver.
-- [OpenVoiceOS/ovos-PHAL-plugin-connectivity-events](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-connectivity-events): reports network connectivity changes on the bus.
+- [ovos-PHAL](https://github.com/OpenVoiceOS/ovos-PHAL): the service that loads this plugin.
+- [ovos-PHAL-plugin-gpsd](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-gpsd): the PHAL plugin for a GPS receiver.
+- [ovos-PHAL-plugin-connectivity-events](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-connectivity-events): reports network connectivity changes on the bus.
 
 ## License
 
-Apache-2.0
+[Apache-2.0](LICENSE)
