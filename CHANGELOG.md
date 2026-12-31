@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0a1](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/tree/0.2.0a1) (2026-12-31)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/compare/0.1.10a3...0.2.0a1)
+
+**Merged pull requests:**
+
+- feat: configurable IP lookup providers with fallback [\#57](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/pull/57) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.10a3](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/tree/0.1.10a3) (2026-12-25)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-ipgeo/compare/0.1.10a2...0.1.10a3)
