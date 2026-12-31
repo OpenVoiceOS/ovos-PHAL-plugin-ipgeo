@@ -9,7 +9,7 @@ see: docs/index.md
 
 This [OpenVoiceOS](https://github.com/OpenVoiceOS) PHAL plugin sets the device location from the public IP address. Each `location` field in your user configuration file has priority over the detected value.
 
-The plugin needs an internet connection. It gets the public IP address from [api.ipify.org](https://api.ipify.org) by default. It then sends that address to [ip-api.com](https://ip-api.com) over plain HTTP.
+The plugin needs an internet connection. It asks a lookup service for the location of your public IP address. It tries a list of [providers](#providers) in order and takes the first answer that names a city. If no answer names a city, it takes the first answer that has a time zone and coordinates.
 
 ## Install
 
@@ -24,6 +24,19 @@ Run the command in the environment that runs `ovos_PHAL`. Then restart `ovos_PHA
 ## Configuration
 
 The plugin needs no configuration. PHAL loads it when the package is installed.
+
+To select the providers and the timeout, add this to `~/.config/mycroft/mycroft.conf`:
+
+```json
+{
+  "PHAL": {
+    "ovos-phal-plugin-ipgeo": {
+      "providers": ["ipwho.is", "fedora", "ubuntu", "kde"],
+      "timeout": 5
+    }
+  }
+}
+```
 
 To turn the plugin off, add this to `~/.config/mycroft/mycroft.conf`:
 
@@ -40,8 +53,23 @@ To turn the plugin off, add this to `~/.config/mycroft/mycroft.conf`:
 | Key | Default | Effect |
 |---|---|---|
 | `PHAL.ovos-phal-plugin-ipgeo.enabled` | `true` | With `false`, PHAL does not load the plugin |
-| `network_tests.ip_url` | `https://api.ipify.org` | The service that returns the public IP address |
+| `PHAL.ovos-phal-plugin-ipgeo.providers` | `["ipwho.is", "fedora", "ubuntu", "kde"]` | The providers, in the order that the plugin tries them. One name as a string is a list of one. `null` gives the default list |
+| `PHAL.ovos-phal-plugin-ipgeo.timeout` | `5` | The seconds that the plugin waits for each provider to connect or to send data |
 | `lang` | `en-US` | The language of the place names, when a bus message gives none |
+
+## Providers
+
+| Name | Operator | Transport | What it returns |
+|---|---|---|---|
+| `ipwho.is` | [ipwhois.io](https://ipwhois.io) | HTTPS | JSON with city, region, country, coordinates and time zone. Translated place names |
+| `fedora` | [Fedora Project](https://fedoraproject.org) | HTTPS | JSON with the same data. English place names |
+| `ubuntu` | [Canonical](https://ubuntu.com) | HTTPS | XML with the same data. English place names |
+| `kde` | [KDE](https://kde.org) | HTTPS | XML with the same data. English place names |
+| `ip-api` | [ip-api.com](https://ip-api.com) | HTTP, no TLS | JSON with the same data. Translated place names |
+
+Each provider sees your public IP address. Each service has its own terms of use.
+
+The default list does not contain `ip-api`, because its free service has no TLS. To use it, add the name to `providers`.
 
 ## Example
 

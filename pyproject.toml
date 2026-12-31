@@ -22,7 +22,9 @@ classifiers = [
 dependencies = [
     "ovos-plugin-manager>=2.1.0,<4.0.0",
     "ovos-config>=3.0.0a1,<4.0.0",
-    "ovos-utils>=0.4.0,<1.0.0"
+    "ovos-utils>=0.4.0,<1.0.0",
+    "ovos-spec-tools>=1.10.7a2",
+    "requests>=2.26"
 ]
 
 [project.optional-dependencies]

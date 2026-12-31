@@ -17,8 +17,8 @@ NOT_CHECKED = [
     "enclosure.reset (ovos-plugin-manager)",
     "the enabled key and its default (ovos-PHAL, ovos-plugin-manager)",
     "which response key goes with success or failure",
-    "network_tests.ip_url, lang default, merge order (ovos-config, ovos-utils)",
-    "stored fields and place name languages (ovos-utils)",
+    "lang default, merge order (ovos-config)",
+    "provider names, stored fields and place name languages (providers.py)",
     "the Python example (needs a running bus); it is only parsed",
 ]
 failures = []
