@@ -14,8 +14,8 @@
 """End-to-end tests for ovos-PHAL-plugin-ipgeo.
 
 Tests that the plugin emits ``configuration.updated`` after a successful
-geolocation lookup, using a mocked ``get_ip_geolocation`` to avoid real
-network calls.
+geolocation lookup, using a mocked ``IPGeoPlugin.get_location`` to avoid real
+network calls. The fallback tests mock ``requests.get`` instead.
 
 Note on skip logic in ``on_reset``:
   ``on_reset`` returns early when ``self.assistant_config.get("location")`` is
@@ -25,12 +25,16 @@ Note on skip logic in ``on_reset``:
 from __future__ import annotations
 
 import time
+from io import BytesIO
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+import requests
 from ovos_bus_client.message import Message
 from ovos_utils.fakebus import FakeBus
 from ovos_utils.log import LOG
+
+from ovos_phal_plugin_ipgeo import IPGeoPlugin
 
 _MOCK_LOCATION = {
     "city": {
@@ -56,13 +60,11 @@ class TestIPGeoPlugin(TestCase):
 
     def _make_plugin(self) -> object:
         """Create an IPGeoPlugin with mocked config and geolocation."""
-        from ovos_phal_plugin_ipgeo import IPGeoPlugin
-
         mock_assistant_config = MagicMock()
         mock_assistant_config.get.return_value = None  # no location cached
 
         with patch("ovos_phal_plugin_ipgeo.AssistantConfig", return_value=mock_assistant_config), \
-             patch("ovos_phal_plugin_ipgeo.get_ip_geolocation", return_value=_MOCK_LOCATION):
+             patch.object(IPGeoPlugin, "get_location", return_value=_MOCK_LOCATION):
             plugin = IPGeoPlugin(bus=self.bus)
 
         # Reset assistant_config after init so on_reset() always tries to geolocate
@@ -78,7 +80,7 @@ class TestIPGeoPlugin(TestCase):
             Message.deserialize(m) if isinstance(m, str) else m
         ))
 
-        with patch("ovos_phal_plugin_ipgeo.get_ip_geolocation", return_value=_MOCK_LOCATION):
+        with patch.object(IPGeoPlugin, "get_location", return_value=_MOCK_LOCATION):
             plugin.on_reset(Message("mycroft.internet.connected"))
         time.sleep(0.1)
 
@@ -93,7 +95,7 @@ class TestIPGeoPlugin(TestCase):
             Message.deserialize(m) if isinstance(m, str) else m
         ))
 
-        with patch("ovos_phal_plugin_ipgeo.get_ip_geolocation", return_value=_MOCK_LOCATION):
+        with patch.object(IPGeoPlugin, "get_location", return_value=_MOCK_LOCATION):
             plugin.on_reset(Message("ovos.ipgeo.update"))
         time.sleep(0.1)
 
@@ -108,7 +110,7 @@ class TestIPGeoPlugin(TestCase):
             Message.deserialize(m) if isinstance(m, str) else m
         ))
 
-        with patch("ovos_phal_plugin_ipgeo.get_ip_geolocation", side_effect=ConnectionError("timeout")):
+        with patch.object(IPGeoPlugin, "get_location", side_effect=ConnectionError("timeout")):
             plugin.on_reset(Message("mycroft.internet.connected"))
         time.sleep(0.1)
 
@@ -121,7 +123,7 @@ class TestIPGeoPlugin(TestCase):
         """A successful geolocation lookup is persisted to the assistant config layer."""
         plugin = self._make_plugin()
 
-        with patch("ovos_phal_plugin_ipgeo.get_ip_geolocation", return_value=_MOCK_LOCATION):
+        with patch.object(IPGeoPlugin, "get_location", return_value=_MOCK_LOCATION):
             plugin.on_reset(Message("mycroft.internet.connected"))
 
         assert plugin.assistant_config.__setitem__.call_args == (("location", _MOCK_LOCATION),), (
@@ -134,7 +136,7 @@ class TestIPGeoPlugin(TestCase):
         plugin = self._make_plugin()
         plugin.assistant_config.get.return_value = {"city": {"name": "Existing City"}}
 
-        with patch("ovos_phal_plugin_ipgeo.get_ip_geolocation", return_value=_MOCK_LOCATION):
+        with patch.object(IPGeoPlugin, "get_location", return_value=_MOCK_LOCATION):
             plugin.on_reset(Message("mycroft.internet.connected"))
 
         plugin.assistant_config.__setitem__.assert_not_called()
@@ -145,8 +147,102 @@ class TestIPGeoPlugin(TestCase):
         plugin = self._make_plugin()
         plugin.assistant_config.get.return_value = {"city": {"name": "Existing City"}}
 
-        with patch("ovos_phal_plugin_ipgeo.get_ip_geolocation", return_value=_MOCK_LOCATION):
+        with patch.object(IPGeoPlugin, "get_location", return_value=_MOCK_LOCATION):
             plugin.on_reset(Message("ovos.ipgeo.update", {"overwrite": True}))
 
         assert plugin.assistant_config.__setitem__.call_args == (("location", _MOCK_LOCATION),)
         plugin.assistant_config.store.assert_called_once()
+
+
+def _answer(body: str) -> requests.Response:
+    response = requests.Response()
+    response.status_code = 200
+    response.raw = BytesIO(body.encode())
+    return response
+
+
+_UBUNTU_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?><Response><City>Exampleville</City>'
+    "<RegionCode>EX</RegionCode><RegionName>Example Region</RegionName>"
+    "<CountryCode>XX</CountryCode><CountryName>Exampleland</CountryName>"
+    "<Latitude>12.5</Latitude><Longitude>-45.25</Longitude>"
+    "<TimeZone>Europe/Lisbon</TimeZone></Response>"
+)
+_EXAMPLE_LOCATION = {
+    "city": {"code": "Exampleville", "name": "Exampleville",
+             "state": {"code": "EX", "name": "Example Region",
+                       "country": {"code": "XX", "name": "Exampleland"}}},
+    "coordinate": {"latitude": 12.5, "longitude": -45.25},
+    "timezone": {"code": "Europe/Lisbon", "name": "Europe/Lisbon"},
+}
+
+
+class TestProviderFallback(TestCase):
+    """The plugin tries the configured providers in order."""
+
+    def _run(self, config, answers):
+        """Load the plugin with `requests.get` answering by URL; None fails."""
+        calls = []
+
+        def get(url, **kwargs):
+            calls.append(url)
+            body = answers.get(url)
+            if body is None:
+                raise requests.ConnectionError("unreachable")
+            return _answer(body)
+
+        assistant_config = MagicMock()
+        assistant_config.get.return_value = None
+        with patch("ovos_phal_plugin_ipgeo.AssistantConfig", return_value=assistant_config), \
+                patch("requests.get", side_effect=get):
+            plugin = IPGeoPlugin(bus=FakeBus(), config=config)
+        return plugin, assistant_config, calls
+
+    def test_second_provider_answers_when_the_first_is_down(self) -> None:
+        _, assistant_config, calls = self._run(
+            {"providers": ["ipwho.is", "ubuntu"]},
+            {"https://geoip.ubuntu.com/lookup": _UBUNTU_XML})
+
+        assistant_config.__setitem__.assert_called_once_with("location", _EXAMPLE_LOCATION)
+        self.assertEqual(calls, ["https://ipwho.is/", "https://geoip.ubuntu.com/lookup"])
+
+    def test_config_order_and_unknown_name(self) -> None:
+        with patch.object(LOG, "warning") as warning:
+            _, assistant_config, calls = self._run(
+                {"providers": ["nope", "kde", "ubuntu"]},
+                {"https://geoip.kde.org/v1/ubiquity": _UBUNTU_XML,
+                 "https://geoip.ubuntu.com/lookup": _UBUNTU_XML})
+
+        self.assertEqual(calls, ["https://geoip.kde.org/v1/ubiquity"])
+        self.assertEqual(sum("nope" in c.args[0] for c in warning.call_args_list), 1)
+        assistant_config.__setitem__.assert_called_once_with("location", _EXAMPLE_LOCATION)
+
+    def test_default_order(self) -> None:
+        _, _, calls = self._run({"timeout": 1}, {})
+
+        self.assertEqual(calls, ["https://ipwho.is/",
+                                 "https://geoip.fedoraproject.org/city",
+                                 "https://geoip.ubuntu.com/lookup",
+                                 "https://geoip.kde.org/v1/ubiquity"])
+
+    def test_answer_without_city_falls_through(self) -> None:
+        _, assistant_config, calls = self._run(
+            {"providers": ["fedora", "ubuntu"]},
+            {"https://geoip.fedoraproject.org/city":
+                 '{"city": null, "time_zone": "Europe/Lisbon", "latitude": 1, "longitude": 2}',
+             "https://geoip.ubuntu.com/lookup": _UBUNTU_XML})
+
+        self.assertEqual(len(calls), 2)
+        assistant_config.__setitem__.assert_called_once_with("location", _EXAMPLE_LOCATION)
+
+    def test_all_providers_fail(self) -> None:
+        plugin, assistant_config, _ = self._run({"providers": ["ubuntu", "kde"]}, {})
+        responses = []
+        plugin.bus.on("ovos.ipgeo.update.response", responses.append)
+
+        with patch("requests.get", side_effect=requests.ConnectionError("unreachable")):
+            plugin.on_reset(Message("ovos.ipgeo.update"))
+
+        self.assertEqual([m.data for m in responses], [{"error": True}])
+        assistant_config.__setitem__.assert_not_called()
+        assistant_config.store.assert_not_called()

@@ -6,14 +6,16 @@ This repository holds an OVOS PHAL plugin. The plugin sets the device location f
 
 | Path | Content |
 |---|---|
-| `ovos_phal_plugin_ipgeo/__init__.py` | `IPGeoPlugin`, the whole plugin |
+| `ovos_phal_plugin_ipgeo/__init__.py` | `IPGeoPlugin`: skip rule, provider order, bus messages |
+| `ovos_phal_plugin_ipgeo/providers.py` | One function for each lookup service |
 | `ovos_phal_plugin_ipgeo/version.py` | Version block that the release workflows edit |
 | `pyproject.toml` | Metadata, dependencies, `opm.phal` entry point |
-| `test/end2end/test_ipgeo.py` | Behaviour tests on a `FakeBus`, with a mocked lookup |
+| `test/end2end/test_ipgeo.py` | Behaviour and fallback tests on a `FakeBus`, with a mocked lookup |
+| `test/test_providers.py` | Parser tests for each provider, with mocked answers |
 | `test/test_ci_workflows.py` | Check of the workflow triggers |
 | `README.md`, `docs/` | User documentation |
 
-The lookup itself is `get_ip_geolocation` in `ovos-utils`. The configuration layer is `AssistantConfig` in `ovos-config`.
+The tests use no network. The configuration layer is `AssistantConfig` in `ovos-config`.
 
 ## Setup and tests
 

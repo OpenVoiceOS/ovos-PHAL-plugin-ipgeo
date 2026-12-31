@@ -1,7 +1,7 @@
 # Location lookup
 <!-- agent-hint
-covers: the skip rule, the two web services, the stored fields, priority between configuration files, place name languages
-source: ovos_phal_plugin_ipgeo/__init__.py
+covers: the skip rule, the lookup providers and their order, the stored fields, priority between configuration files, place name languages
+source: ovos_phal_plugin_ipgeo/__init__.py, ovos_phal_plugin_ipgeo/providers.py
 generated: no
 verify: python3 docs/check_examples.py
 see: docs/bus-messages.md
@@ -13,10 +13,11 @@ This page tells you when the plugin looks up the location, what it stores and wh
 flowchart TD
     A[Plugin load or trigger message] --> B{Assistant config has a location?}
     B -- yes, without overwrite --> C[Stop]
-    B -- no, or overwrite --> D[Get the public IP address]
-    D --> E[Ask ip-api.com for the location]
-    E -- success --> F[Store location in runtime.conf]
-    E -- failure --> G[Log the error]
+    B -- no, or overwrite --> D[Ask the next provider]
+    D -- good answer --> F[Store location in runtime.conf]
+    D -- failure --> E{More providers?}
+    E -- yes --> D
+    E -- no --> G[Log the error]
 ```
 
 ## When a lookup runs
@@ -25,18 +26,22 @@ The plugin starts a lookup when PHAL loads it. It also starts one on each of the
 
 The plugin skips the lookup when the assistant configuration layer has a `location`. A trigger message with `overwrite` set to `true` in its data removes this check. Without it, a device that moves keeps the stored location.
 
-The check reads only the assistant configuration layer. A `location` in your user file does not stop the lookup, and the device still sends its IP address. To stop the lookup, [turn the plugin off](../README.md#configuration).
+The check reads only the assistant configuration layer. A `location` in your user file does not stop the lookup, and the lookup services still see your IP address. To stop the lookup, [turn the plugin off](../README.md#configuration).
 
 ## How the lookup works
 
-The plugin calls `get_ip_geolocation` from [ovos-utils](https://github.com/OpenVoiceOS/ovos-utils/blob/dev/ovos_utils/geolocation.py). That function does these steps:
+Each provider gives the location of the public IP address that sends the request. The plugin tries the providers in the `providers` list in order. The default list is `ipwho.is`, `fedora`, `ubuntu`, `kde`. The [README](../README.md#providers) describes each provider. To change the order, change that one line in your configuration.
 
-1. It gets the public IP address from the URL in `network_tests.ip_url`.
-2. It asks `http://ip-api.com/json/<ip>` for the location of that address.
+The plugin logs a name that it does not know, when PHAL loads it, and skips that name.
 
-ovos-utils keeps a successful result for up to 10 minutes for each language. An update in that time can return the same result without a request to the services.
+A provider fails in each of these conditions:
 
-When the lookup fails, the plugin logs the error and keeps the stored configuration. A later trigger message can start a lookup again.
+- It does not answer in `timeout` seconds, or it answers with an HTTP error.
+- Its answer has no city, no time zone or no coordinates.
+- Its answer is larger than 64 KB.
+- Its XML answer declares a document type or an entity.
+
+The plugin logs each failure and tries the next provider. When all providers fail, the plugin logs the error and keeps the stored configuration. A later trigger message can start a lookup again.
 
 ## Where the location goes
 
@@ -64,21 +69,24 @@ To set a fixed location, put a complete `location` in your user file, with each 
 
 ## Stored fields
 
-| Field in `location` | Value from ip-api.com |
-|---|---|
-| `city.code`, `city.name` | `city` |
-| `city.state.code` | `region` |
-| `city.state.name` | `regionName` |
-| `city.state.country.code` | `countryCode` |
-| `city.state.country.name` | `country` |
-| `coordinate.latitude`, `coordinate.longitude` | `lat`, `lon` |
-| `timezone.code`, `timezone.name` | `timezone` |
+| Field in `location` | `ipwho.is` | `fedora` | `ubuntu`, `kde` | `ip-api` |
+|---|---|---|---|---|
+| `city.code`, `city.name` | `city` | `city` | `City` | `city` |
+| `city.state.code` | `region_code` | `region` | `RegionCode` | `region` |
+| `city.state.name` | `region` | `region_name` | `RegionName` | `regionName` |
+| `city.state.country.code` | `country_code` | `country_code` | `CountryCode` | `countryCode` |
+| `city.state.country.name` | `country` | `country_name` | `CountryName` | `country` |
+| `coordinate.latitude` | `latitude` | `latitude` | `Latitude` | `lat` |
+| `coordinate.longitude` | `longitude` | `longitude` | `Longitude` | `lon` |
+| `timezone.code`, `timezone.name` | `timezone.id` | `time_zone` | `TimeZone` | `timezone` |
 
 ## Language of the place names
 
 A trigger message can name a language in `lang`, in its data or in its context. If it does not, the language of its session applies. A lookup without a message uses `lang` from the configuration.
 
-ip-api.com gives names in `en`, `de`, `es`, `pt` (as `pt-BR`), `fr`, `ja`, `zh` (as `zh-CN`) and `ru`. For each other language, the plugin gets English names.
+`ipwho.is` and `ip-api` give names in `en`, `de`, `es`, `pt` (as `pt-BR`), `fr`, `ja`, `zh` (as `zh-CN`) and `ru`. For each other language, the plugin gets English names from them. `fedora`, `ubuntu` and `kde` give English names for all languages.
+
+This table applies to `ipwho.is` and `ip-api`.
 
 | Assistant language | Names that you get |
 |---|---|
@@ -94,12 +102,6 @@ ip-api.com gives names in `en`, `de`, `es`, `pt` (as `pt-BR`), `fr`, `ja`, `zh` 
 | hi-IN | English (Hindi is not supported) |
 | bn-IN | English (Bengali is not supported) |
 | mwr | English (Marwari is not supported) |
-
-ovos-utils holds the language list. This command prints it from the installed package:
-
-```bash
-grep -n -A6 "if lang not in" "$(python -c 'import ovos_utils.geolocation as g; print(g.__file__)')"
-```
 
 ---
 [Home](index.md) · [Next →](bus-messages.md)
