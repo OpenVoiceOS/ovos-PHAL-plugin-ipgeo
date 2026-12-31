@@ -9,7 +9,7 @@ see: docs/index.md
 
 This [OpenVoiceOS](https://github.com/OpenVoiceOS) PHAL plugin sets the device location from the public IP address. Each `location` field in your user configuration file has priority over the detected value.
 
-The plugin needs an internet connection. It asks a lookup service for the location of your public IP address. It tries a list of [providers](#providers) in order and takes the first good answer.
+The plugin needs an internet connection. It asks a lookup service for the location of your public IP address. It tries a list of [providers](#providers) in order and takes the first answer that names a city. If no answer names a city, it takes the first answer that has a time zone and coordinates.
 
 ## Install
 
@@ -53,7 +53,7 @@ To turn the plugin off, add this to `~/.config/mycroft/mycroft.conf`:
 | Key | Default | Effect |
 |---|---|---|
 | `PHAL.ovos-phal-plugin-ipgeo.enabled` | `true` | With `false`, PHAL does not load the plugin |
-| `PHAL.ovos-phal-plugin-ipgeo.providers` | `["ipwho.is", "fedora", "ubuntu", "kde"]` | The providers, in the order that the plugin tries them |
+| `PHAL.ovos-phal-plugin-ipgeo.providers` | `["ipwho.is", "fedora", "ubuntu", "kde"]` | The providers, in the order that the plugin tries them. One name as a string is a list of one. `null` gives the default list |
 | `PHAL.ovos-phal-plugin-ipgeo.timeout` | `5` | The seconds that the plugin waits for each provider to connect or to send data |
 | `lang` | `en-US` | The language of the place names, when a bus message gives none |
 

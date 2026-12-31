@@ -15,7 +15,12 @@ class IPGeoPlugin(PHALPlugin):
         super().__init__(bus, "ovos-phal-plugin-ipgeo", config)
         self.assistant_config = AssistantConfig()
         self.providers = []
-        for name in self.config.get("providers", DEFAULT_PROVIDERS):
+        names = self.config.get("providers")
+        if names is None:
+            names = DEFAULT_PROVIDERS
+        elif isinstance(names, str):
+            names = [names]
+        for name in names:
             if name in PROVIDERS:
                 self.providers.append(name)
             else:
@@ -34,13 +39,20 @@ class IPGeoPlugin(PHALPlugin):
                                    no_network_fallback=False)
 
     def get_location(self, lang):
-        """Location from the first configured provider that answers."""
+        """First answer with a city name, else the first answer without one."""
         timeout = self.config.get("timeout", 5)
+        without_city = None
         for name in self.providers:
             try:
-                return PROVIDERS[name](lang, timeout)
+                location = PROVIDERS[name](lang, timeout)
             except Exception as e:
                 LOG.warning(f"IP geolocation with {name} failed: {e}")
+                continue
+            if location["city"]["name"]:
+                return location
+            without_city = without_city or location
+        if without_city:
+            return without_city
         raise ConnectionError("No IP geolocation provider gave a location")
 
     def on_reset(self, message=None):

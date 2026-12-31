@@ -14,10 +14,12 @@ flowchart TD
     A[Plugin load or trigger message] --> B{Assistant config has a location?}
     B -- yes, without overwrite --> C[Stop]
     B -- no, or overwrite --> D[Ask the next provider]
-    D -- good answer --> F[Store location in runtime.conf]
-    D -- failure --> E{More providers?}
+    D -- answer with a city --> F[Store location in runtime.conf]
+    D -- failure, or no city --> E{More providers?}
     E -- yes --> D
-    E -- no --> G[Log the error]
+    E -- no --> H{Kept an answer without a city?}
+    H -- yes --> F
+    H -- no --> G[Log the error]
 ```
 
 ## When a lookup runs
@@ -30,18 +32,18 @@ The check reads only the assistant configuration layer. A `location` in your use
 
 ## How the lookup works
 
-Each provider gives the location of the public IP address that sends the request. The plugin tries the providers in the `providers` list in order. The default list is `ipwho.is`, `fedora`, `ubuntu`, `kde`. The [README](../README.md#providers) describes each provider. To change the order, change that one line in your configuration.
+Each provider gives the location of the public IP address that sends the request. The plugin tries the providers in the `providers` list in order, and takes the first answer that names a city. A string in `providers` is one provider name. `null` gives the default list. The default list is `ipwho.is`, `fedora`, `ubuntu`, `kde`. The [README](../README.md#providers) describes each provider. To change the order, change that one line in your configuration.
 
 The plugin logs a name that it does not know, when PHAL loads it, and skips that name.
 
 A provider fails in each of these conditions:
 
 - It does not answer in `timeout` seconds, or it answers with an HTTP error.
-- Its answer has no city, no time zone or no coordinates.
+- Its answer has no time zone or no coordinates.
 - Its answer is larger than 64 KB.
-- Its XML answer declares a document type or an entity.
+- Its XML answer holds a NUL character, a document type or an entity declaration.
 
-The plugin logs each failure and tries the next provider. When all providers fail, the plugin logs the error and keeps the stored configuration. A later trigger message can start a lookup again.
+The plugin logs each failure and tries the next provider. An answer without a city name is not a failure. The plugin keeps the first such answer and asks the next provider. If no later answer names a city, the plugin stores the kept answer, with an empty `city.name` and `city.code`. When all providers fail, the plugin logs the error and keeps the stored configuration. A later trigger message can start a lookup again.
 
 ## Where the location goes
 

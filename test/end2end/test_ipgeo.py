@@ -183,9 +183,11 @@ class TestProviderFallback(TestCase):
     def _run(self, config, answers):
         """Load the plugin with `requests.get` answering by URL; None fails."""
         calls = []
+        self.timeouts = []
 
         def get(url, **kwargs):
             calls.append(url)
+            self.timeouts.append(kwargs["timeout"])
             body = answers.get(url)
             if body is None:
                 raise requests.ConnectionError("unreachable")
@@ -217,6 +219,32 @@ class TestProviderFallback(TestCase):
         self.assertEqual(sum("nope" in c.args[0] for c in warning.call_args_list), 1)
         assistant_config.__setitem__.assert_called_once_with("location", _EXAMPLE_LOCATION)
 
+    def test_unknown_name_is_logged_once_at_load(self) -> None:
+        with patch.object(LOG, "warning") as warning:
+            plugin, _, _ = self._run({"providers": ["nope", "ubuntu"]},
+                                     {"https://geoip.ubuntu.com/lookup": _UBUNTU_XML})
+            with patch("requests.get", return_value=_answer(_UBUNTU_XML)):
+                plugin.on_reset(Message("ovos.ipgeo.update"))
+
+        self.assertEqual([c.args[0] for c in warning.call_args_list if "nope" in c.args[0]],
+                         ["Unknown IP geolocation provider: nope"])
+
+    def test_timeout_reaches_every_request(self) -> None:
+        self._run({"timeout": 17}, {})
+
+        self.assertEqual(self.timeouts, [17, 17, 17, 17])
+
+    def test_providers_as_one_name(self) -> None:
+        _, _, calls = self._run({"providers": "fedora"}, {})
+
+        self.assertEqual(calls, ["https://geoip.fedoraproject.org/city"])
+
+    def test_providers_null_is_the_default_list(self) -> None:
+        _, _, calls = self._run({"providers": None}, {})
+
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(calls[0], "https://ipwho.is/")
+
     def test_default_order(self) -> None:
         _, _, calls = self._run({"timeout": 1}, {})
 
@@ -224,6 +252,32 @@ class TestProviderFallback(TestCase):
                                  "https://geoip.fedoraproject.org/city",
                                  "https://geoip.ubuntu.com/lookup",
                                  "https://geoip.kde.org/v1/ubiquity"])
+
+    def test_answer_with_empty_city_falls_through(self) -> None:
+        _, assistant_config, calls = self._run(
+            {"providers": ["kde", "ubuntu"]},
+            {"https://geoip.kde.org/v1/ubiquity":
+                 _UBUNTU_XML.replace("<City>Exampleville</City>", "<City/>"),
+             "https://geoip.ubuntu.com/lookup": _UBUNTU_XML})
+
+        self.assertEqual(len(calls), 2)
+        assistant_config.__setitem__.assert_called_once_with("location", _EXAMPLE_LOCATION)
+
+    def test_first_city_less_answer_is_stored_when_none_has_a_city(self) -> None:
+        first = _UBUNTU_XML.replace("<City>Exampleville</City>", "<City/>")
+        _, assistant_config, calls = self._run(
+            {"providers": ["kde", "ubuntu", "fedora"]},
+            {"https://geoip.kde.org/v1/ubiquity": first,
+             "https://geoip.ubuntu.com/lookup": first.replace("12.5", "1.5")})
+
+        self.assertEqual(len(calls), 3)
+        assistant_config.__setitem__.assert_called_once()
+        stored = assistant_config.__setitem__.call_args.args[1]
+        self.assertEqual(stored["city"]["name"], "")
+        self.assertEqual(stored["city"]["code"], "")
+        self.assertEqual(stored["timezone"], {"code": "Europe/Lisbon", "name": "Europe/Lisbon"})
+        self.assertEqual(stored["coordinate"], {"latitude": 12.5, "longitude": -45.25})
+        assistant_config.store.assert_called_once()
 
     def test_answer_without_city_falls_through(self) -> None:
         _, assistant_config, calls = self._run(

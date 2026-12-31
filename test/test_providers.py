@@ -79,12 +79,16 @@ def test_place_name_language(name, lang, expected):
 @pytest.mark.parametrize("name,body", [
     ("ipwho.is", '{"success": false, "message": "Reserved range"}'),
     ("ip-api", '{"status": "fail", "message": "reserved range"}'),
-    ("ubuntu", XML.replace("<City>Exampleville</City>", "<City/>")),
     ("ubuntu", XML.replace("<TimeZone>Europe/Lisbon</TimeZone>", "")),
 ])
 def test_unusable_answer(name, body):
     with pytest.raises(ValueError):
         lookup(name, body)
+
+
+def test_answer_without_city():
+    result = lookup("ubuntu", XML.replace("<City>Exampleville</City>", "<City/>"))[0]
+    assert result == location(city="")
 
 
 def test_missing_coordinates():
@@ -104,6 +108,14 @@ def test_http_error_status():
 def test_xml_document_type_is_refused(declaration):
     with pytest.raises(ValueError, match="document type"):
         lookup("ubuntu", XML.replace("<Response>", declaration + "<Response>"))
+
+
+def test_utf16_entity_is_refused():
+    xml = XML.split("?>", 1)[1].replace(
+        "<Response>", '<!DOCTYPE Response [<!ENTITY a "b">]><Response>'
+    ).replace("Exampleville", "&a;")
+    with pytest.raises(ValueError, match="NUL"):
+        lookup("ubuntu", xml.encode("utf-16-le").decode("utf-8"))
 
 
 def test_large_answer_is_refused():

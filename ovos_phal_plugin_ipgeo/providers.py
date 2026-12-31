@@ -29,8 +29,9 @@ def _lang(lang):
 
 def _location(city, region_code, region, country_code, country,
               latitude, longitude, timezone):
-    if not city or not timezone:
-        raise ValueError("answer has no city or no time zone")
+    if not timezone:
+        raise ValueError("answer has no time zone")
+    city = city or ""
     return {
         "city": {
             "code": city,
@@ -67,8 +68,9 @@ def fedora(lang, timeout):
 
 def _geoip_xml(url, lang, timeout):
     text = _fetch(url, timeout)
-    if "<!DOCTYPE" in text or "<!ENTITY" in text:
-        raise ValueError("XML answer declares a document type or an entity")
+    # a NUL means UTF-16, which the parser detects and the text checks miss
+    if "\x00" in text or "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise ValueError("XML answer holds a NUL character, a document type or an entity")
     root = ElementTree.fromstring(text)
     return _location(*(root.findtext(tag) for tag in (
         "City", "RegionCode", "RegionName", "CountryCode", "CountryName",
